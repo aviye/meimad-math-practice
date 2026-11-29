@@ -1,6 +1,8 @@
 import { DifficultyTier, MathTopic, Question } from '../types/math';
+import { GENERATED_QUESTIONS } from './questionsGenerated';
 
-export const QUESTION_BANK: Question[] = [
+/** The 60 hand-written questions. */
+export const HAND_WRITTEN_QUESTIONS: Question[] = [
   // =========================================================================
   // TIER 1: VERY_EASY (קל מאוד) - 20 Questions (4 per topic)
   // =========================================================================
@@ -55,7 +57,7 @@ export const QUESTION_BANK: Question[] = [
     options: ['$6$', '$5.5$', '$6.5$', '$5$'],
     correctIndex: 0,
     explanationSteps: [
-      'נוח לחשב תחילה את החיסור בין השברים הדומים: $2.75 - 1.25 = 1.5$.',
+      'נוח לחשב תחילה את החיסור בין המספרים העשרוניים: $2.75 - 1.25 = 1.5$.',
       'כעת מוסיפים את התוצאה ל־$4.5$: $4.5 + 1.5 = 6$.',
     ],
   },
@@ -941,3 +943,6 @@ export const QUESTION_BANK: Question[] = [
     ],
   },
 ];
+
+/** Hand-written questions plus the generated ones (see scripts/gen). */
+export const QUESTION_BANK: Question[] = [...HAND_WRITTEN_QUESTIONS, ...GENERATED_QUESTIONS];

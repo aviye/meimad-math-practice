@@ -39,7 +39,8 @@ Stack: React 19, Vite, TypeScript, Tailwind 4, KaTeX, Capacitor (Android), self-
 npm install
 npm run dev        # http://localhost:3000
 npm run lint       # tsc --noEmit
-npm run validate   # question bank checks (ids, 4 options, answer key, $ balance, diagrams)
+npm run validate   # question bank checks (ids, 4 options, answer key, $ balance, diagrams, generator re-check, coverage, key balance)
+npm run generate   # rebuild src/data/questionsGenerated.ts from scripts/gen
 npm test           # practice engine tests (shuffle, mistakes mastery, streaks)
 npm run test:ota   # OTA signature/checksum logic and bundle builder (run after npm run build)
 ```
@@ -48,6 +49,13 @@ npm run test:ota   # OTA signature/checksum logic and bundle builder (run after 
 `src/data/questions.ts`. Each question: tier, topic, prompt (Hebrew with `$...$` LaTeX), 4 options, `correctIndex`,
 `explanationSteps`, optional `formulaHint` and `diagram`. Options are shuffled per session, so the stored order does not matter.
 Run `npm run validate` after editing.
+
+The bank has 60 hand-written questions (`src/data/questions.ts`) and 240 generated ones
+(`src/data/questionsGenerated.ts`, do not edit by hand). The generators live in `scripts/gen/`
+(one file per topic). Each item computes its answer, then re-checks it independently (brute force over
+integers, or exact fraction arithmetic). To add questions: add a call in the topic file, run
+`npm run generate`, then `npm run validate`. Validate fails if the generated file is stale, if a tier/topic
+cell has fewer than 20 questions, or if one answer position holds more than 30% of the stored keys.
 
 ### Releases and channels
 - `main`: CI builds a signed APK (`meimad-math.apk`) as release `v1.0.N` and `latest`, and publishes the stable OTA bundle.

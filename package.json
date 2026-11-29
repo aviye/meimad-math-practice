@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "generate": "tsx scripts/generate-questions.ts",
     "validate": "tsx scripts/validate-data.ts",
     "test": "tsx scripts/test-engine.ts",
     "test:ota": "tsx scripts/test-ota.ts"
