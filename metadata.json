@@ -1,0 +1,6 @@
+{
+  "name": "מימ״ד מתמטיקה",
+  "description": "אפליקציית תרגול וסימולציית מבחן מימ״ד במתמטיקה בעברית מלאה (RTL) עם שלוש רמות קושי, חזרה על טעויות ומעקב התקדמות.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
