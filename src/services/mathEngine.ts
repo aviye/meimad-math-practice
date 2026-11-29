@@ -35,7 +35,26 @@ export function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+/**
+ * Returns a copy of the question with options in random order and correctIndex remapped.
+ * The question bank stores answers in authoring order, which is heavily biased
+ * (never option 4, mostly option 2), so every session reshuffles them.
+ */
+export function shuffleOptions(q: Question): Question {
+  const order = shuffleArray([0, 1, 2, 3]);
+  const options = order.map((i) => q.options[i]) as Question['options'];
+  const correctIndex = order.indexOf(q.correctIndex) as Question['correctIndex'];
+  return { ...q, options, correctIndex };
+}
+
 export function buildQuestionSet(
+  config: ActiveSessionConfig,
+  progress: UserProgress
+): Question[] {
+  return buildRawQuestionSet(config, progress).map(shuffleOptions);
+}
+
+function buildRawQuestionSet(
   config: ActiveSessionConfig,
   progress: UserProgress
 ): Question[] {
