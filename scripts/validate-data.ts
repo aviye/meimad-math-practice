@@ -1,5 +1,7 @@
 // Validates the question bank. Run with: npm run validate
-import { QUESTION_BANK } from '../src/data/questions';
+import { QUESTION_BANK, HAND_WRITTEN_QUESTIONS } from '../src/data/questions';
+import { GENERATED_QUESTIONS } from '../src/data/questionsGenerated';
+import { generateAll, HAND_WRITTEN_KEYS } from './gen/index';
 import { MEIMAD_FORMULA_SHEET, TIER_META, TOPIC_META } from '../src/data/topicsAndFormulas';
 import { DifficultyTier, MathTopic } from '../src/types/math';
 
@@ -61,13 +63,54 @@ for (const cat of MEIMAD_FORMULA_SHEET) {
   for (const it of cat.items) if (!balancedDollars(it.formula)) err(`formula "${it.name}": unbalanced $`);
 }
 
+// ---- generated questions -------------------------------------------------------------------
+// Re-running the generators executes their independent answer checks (brute force or exact
+// fraction arithmetic). The committed file must match the fresh output exactly, so a hand edit
+// of questionsGenerated.ts, or a changed generator without `npm run generate`, fails here.
+try {
+  const fresh = generateAll();
+  if (JSON.stringify(fresh) !== JSON.stringify(GENERATED_QUESTIONS))
+    err('src/data/questionsGenerated.ts is stale or edited by hand: run npm run generate');
+} catch (e) {
+  err(`generators failed their own checks: ${(e as Error).message}`);
+}
+
+const handKeys = [0, 0, 0, 0];
+for (const q of HAND_WRITTEN_QUESTIONS) handKeys[q.correctIndex]++;
+if (handKeys.join() !== HAND_WRITTEN_KEYS.join())
+  err(`HAND_WRITTEN_KEYS in scripts/gen/index.ts (${HAND_WRITTEN_KEYS.join()}) differs from the real distribution (${handKeys.join()})`);
+
+const prompts = new Set<string>();
+for (const q of QUESTION_BANK) {
+  const key = q.prompt.replace(/\s+/g, ' ').trim();
+  if (prompts.has(key)) err(`question ${q.id}: duplicate prompt`);
+  prompts.add(key);
+}
+for (const q of GENERATED_QUESTIONS) {
+  // The marked option must show up in the worked solution (guards against a key that drifted from the steps).
+  const core = q.options[q.correctIndex].replace(/\$/g, '').replace(/\s*(ש"ח|ס"מ|סמ"ר|סמ"ק|ק"מ|קמ"ש|מטרים|מטר|שעות|שניות|שנים|ק"ג)\s*$/u, '').replace(/^[a-z] = /, '').trim();
+  const lastTwo = q.explanationSteps.slice(-2).join(' ').replace(/\$/g, '').replace(/\s+/g, ' ');
+  const noSpace = (t: string) => t.replace(/\s+/g, '');
+  if (!noSpace(lastTwo).includes(noSpace(core))) err(`question ${q.id}: marked answer "${core}" does not appear in the final steps`);
+}
+const MIN_PER_CELL = 20;
+if (QUESTION_BANK.length < 300) err(`bank has ${QUESTION_BANK.length} questions, expected at least 300`);
+for (const tier of Object.values(DifficultyTier))
+  for (const topic of Object.values(MathTopic)) {
+    const n = perTierTopic[`${tier}/${topic}`] ?? 0;
+    if (n < MIN_PER_CELL) err(`${tier}/${topic} has ${n} questions, need at least ${MIN_PER_CELL}`);
+  }
+for (let i = 0; i < 4; i++) {
+  const share = answerPos[i] / QUESTION_BANK.length;
+  if (share < 0.2 || share > 0.3) err(`stored answer position ${'ABCD'[i]} holds ${(share * 100).toFixed(1)}% of keys (allowed 20-30%)`);
+}
+
 console.log(`Questions: ${QUESTION_BANK.length}`);
 for (const tier of Object.values(DifficultyTier)) {
   console.log(`  ${tier}: ${QUESTION_BANK.filter((q) => q.tier === tier).length}`);
 }
 console.log(`  with diagram: ${QUESTION_BANK.filter((q) => q.diagram).length}`);
 console.log(`  stored answer positions (A-D): ${answerPos.join(', ')} (options are shuffled per session)`);
-if (answerPos.some((n) => n === 0)) warnings.push('some answer position never holds the key in the stored data');
 
 for (const w of warnings) console.warn('WARN', w);
 if (errors.length) {
