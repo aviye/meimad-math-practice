@@ -116,6 +116,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
         </div>
         <button
           type="button"
+          data-tour="formulas"
           onClick={onOpenFormulas}
           className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
         >
@@ -129,7 +130,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
         {/* Setup Column */}
         <div className="lg:col-span-8 space-y-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 md:p-6">
           {/* Step 1: Tier */}
-          <section>
+          <section data-tour="tier">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">
               01. בחירת רמת קושי
             </h2>
@@ -175,7 +176,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
           <hr className="border-slate-200 dark:border-slate-800" />
 
           {/* Step 2: Topic */}
-          <section>
+          <section data-tour="topic">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">
               02. בחירת נושא
             </h2>
@@ -285,6 +286,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
           <div className="pt-2">
             <button
               type="button"
+              data-tour="start"
               onClick={handleStart}
               className="w-full min-h-[52px] px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-semibold text-base flex items-center justify-center gap-2.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
             >
@@ -299,7 +301,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
         {/* Right / Summary Column */}
         <aside className="lg:col-span-4 space-y-4">
           {/* Daily Goal Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+          <div data-tour="goal" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">

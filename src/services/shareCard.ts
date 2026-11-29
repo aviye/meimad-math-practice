@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { TIER_META } from '../data/topicsAndFormulas';
 import { DifficultyTier, UserProgress } from '../types/math';
 import { getEffectiveStreak, getTodayAnsweredCount } from './mathEngine';
@@ -168,4 +171,46 @@ export function buildShareTextSummary(payload: ShareCardPayload): string {
     `שיא אישי: ${payload.personalBest}%`,
   ];
   return lines.join('\n');
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Shares the progress card image. Android app: native share sheet (the WebView has
+ * no reliable navigator.share). Browser: Web Share with files, else a PNG download.
+ * Cancelling the share sheet is not an error.
+ */
+export async function shareCardImage(
+  blob: Blob,
+  fileName: string,
+  title: string,
+  text: string
+): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    const written = await Filesystem.writeFile({
+      path: fileName,
+      data: await blobToBase64(blob),
+      directory: Directory.Cache,
+    });
+    await Share.share({ title, text, files: [written.uri] });
+    return;
+  }
+  const file = new File([blob], fileName, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title, text });
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }

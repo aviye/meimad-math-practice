@@ -40,6 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           return (
             <button
               key={tab.id}
+              data-tour={`nav-${tab.id}`}
               type="button"
               onClick={() => onSelectTab(tab.id)}
               className={`min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${

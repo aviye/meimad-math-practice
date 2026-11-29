@@ -30,7 +30,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+    <header className="safe-area-top sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
       <div className="max-w-6xl mx-auto px-4 md:px-6 h-[52px] md:h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line brand wordmark */}
         <button
@@ -54,6 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               return (
                 <button
                   key={item.id}
+                  data-tour={`nav-${item.id}`}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   className={`py-1.5 whitespace-nowrap shrink-0 transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-t-sm ${

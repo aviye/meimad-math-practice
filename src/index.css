@@ -39,6 +39,15 @@
   text-align: center;
 }
 
+/* Android app: keep the top bar below the status bar */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+html.capacitor-native .safe-area-top {
+  padding-top: max(env(safe-area-inset-top), 24px);
+}
+
 /* Capacitor / mobile safe area padding */
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));

@@ -16,6 +16,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   defaultPerQuestionSeconds: 90,
   defaultSessionMinutes: 20,
   ttsEnabled: false, // Disabled by default so TTS never misreads math symbols or numbers
+  betaChannel: false,
+  hasCompletedTutorial: false,
+  lastSeenNewsId: null,
 };
 
 export function createInitialProgress(): UserProgress {
@@ -62,6 +65,9 @@ export function loadSettings(): UserSettings {
       ...parsed,
       dailyGoal: Math.min(60, Math.max(5, Number(parsed.dailyGoal) || DEFAULT_SETTINGS.dailyGoal)),
       ttsEnabled: Boolean(parsed.ttsEnabled),
+      betaChannel: Boolean(parsed.betaChannel),
+      hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
+      lastSeenNewsId: typeof parsed.lastSeenNewsId === 'string' ? parsed.lastSeenNewsId : null,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

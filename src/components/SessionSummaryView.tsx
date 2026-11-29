@@ -15,6 +15,7 @@ import {
   buildProgressSharePayload,
   buildShareTextSummary,
   renderShareCardBlob,
+  shareCardImage,
 } from '../services/shareCard';
 import {
   MathTopic,
@@ -85,21 +86,7 @@ export const SessionSummaryView: React.FC<SessionSummaryViewProps> = ({
       const blob = await renderShareCardBlob(sharePayload, darkMode);
       if (!blob) return;
 
-      const file = new File([blob], 'meimad-math-summary.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: sharePayload.title,
-          text: buildShareTextSummary(sharePayload),
-        });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'meimad-math-summary.png';
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      await shareCardImage(blob, 'meimad-math-summary.png', sharePayload.title, buildShareTextSummary(sharePayload));
     } catch {
       // User canceled share dialog cleanly
     } finally {

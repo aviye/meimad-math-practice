@@ -5,11 +5,19 @@
  * When explicitly enabled by the user, this helper converts LaTeX tokens into spoken Hebrew.
  */
 
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
+
 export function isTtsSupported(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
 export function stopSpeaking(): void {
+  if (Capacitor.isNativePlatform()) {
+    TextToSpeech.stop().catch(() => {});
+    return;
+  }
   if (isTtsSupported()) {
     window.speechSynthesis.cancel();
   }
@@ -44,6 +52,10 @@ export function speakMathText(rawText: string, enabled: boolean): void {
   stopSpeaking();
   const spoken = mathToSpokenHebrew(rawText);
   if (!spoken) return;
+  if (Capacitor.isNativePlatform()) {
+    TextToSpeech.speak({ text: spoken, lang: 'he-IL', rate: 0.95, pitch: 1.0, volume: 1.0 }).catch(() => {});
+    return;
+  }
   const utterance = new SpeechSynthesisUtterance(spoken);
   utterance.lang = 'he-IL';
   utterance.rate = 0.95;

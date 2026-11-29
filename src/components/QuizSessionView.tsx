@@ -94,6 +94,16 @@ export const QuizSessionView: React.FC<QuizSessionViewProps> = ({
     return () => stopSpeaking();
   }, [currentIndex]);
 
+  // Android back button: toggle the exit confirmation (exams use the submit dialog instead)
+  useEffect(() => {
+    const onBack = () => {
+      if (confirmSubmitExamOpen) setConfirmSubmitExamOpen(false);
+      else setConfirmExitOpen((open) => !open);
+    };
+    window.addEventListener('meimad:back', onBack);
+    return () => window.removeEventListener('meimad:back', onBack);
+  }, [confirmSubmitExamOpen]);
+
   // Reset per-question timer when moving to an unrevealed question
   useEffect(() => {
     if (config.timerMode === TimerMode.PER_QUESTION && currentQuestion) {

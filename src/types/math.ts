@@ -120,6 +120,9 @@ export interface UserSettings {
   defaultPerQuestionSeconds: number;
   defaultSessionMinutes: number;
   ttsEnabled: boolean; // Disabled by default to prevent misreading math symbols/numbers
+  betaChannel: boolean; // Receive beta live updates (Android app only)
+  hasCompletedTutorial: boolean;
+  lastSeenNewsId: string | null; // last "what's new" entry the user has seen
 }
 
 export interface TierStats {

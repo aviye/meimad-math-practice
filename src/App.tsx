@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ExamSetupView } from './components/ExamSetupView';
 import { FormulaSheetModal } from './components/FormulaSheetModal';
@@ -8,6 +11,10 @@ import { ProgressSettingsView } from './components/ProgressSettingsView';
 import { QuizSessionView } from './components/QuizSessionView';
 import { SessionSummaryView } from './components/SessionSummaryView';
 import { TopBar } from './components/TopBar';
+import { CoachMarkTour } from './components/CoachMarkTour';
+import { VersionModal } from './components/VersionModal';
+import { LATEST_NEWS_ID, WhatsNewModal } from './components/WhatsNewModal';
+import { useNotifyAppReady, useOtaUpdate } from './ota/useOtaUpdate';
 import { buildQuestionSet, recordSessionOutcome } from './services/mathEngine';
 import {
   clearProgress,
@@ -39,6 +46,11 @@ export default function App() {
   const [activeSession, setActiveSession] = useState<ActiveSessionState | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionSummary | null>(null);
   const [formulaModalOpen, setFormulaModalOpen] = useState(false);
+  const [versionOpen, setVersionOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(() => !loadSettings().hasCompletedTutorial);
+
+  useNotifyAppReady();
+  const ota = useOtaUpdate(true, settings.betaChannel);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -49,6 +61,12 @@ export default function App() {
       root.classList.remove('dark');
     }
     saveSettings(settings);
+    if (Capacitor.isNativePlatform()) {
+      root.classList.add('capacitor-native');
+      StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+      StatusBar.setStyle({ style: settings.darkMode ? Style.Dark : Style.Light }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: settings.darkMode ? '#0F172A' : '#FFFFFF' }).catch(() => {});
+    }
   }, [settings]);
 
   const handleUpdateSettings = useCallback((patch: Partial<UserSettings>) => {
@@ -101,8 +119,64 @@ export default function App() {
     setProgress(fresh);
   }, []);
 
+  const handleCloseTutorial = useCallback(() => {
+    setTutorialOpen(false);
+    setSettings((prev) =>
+      prev.hasCompletedTutorial && prev.lastSeenNewsId
+        ? prev
+        : { ...prev, hasCompletedTutorial: true, lastSeenNewsId: prev.lastSeenNewsId ?? LATEST_NEWS_ID }
+    );
+  }, []);
+
+  const handleCloseNews = useCallback(() => {
+    setSettings((prev) => ({ ...prev, lastSeenNewsId: LATEST_NEWS_ID }));
+  }, []);
+
+  const handleOpenTutorialFromNews = useCallback(() => {
+    handleCloseNews();
+    setActiveTab(AppTab.PRACTICE);
+    setSessionSummary(null);
+    setTutorialOpen(true);
+  }, [handleCloseNews]);
+
   const mistakeCount = Object.keys(progress.mistakes).length;
   const inExam = activeSession?.config.mode === SessionMode.EXAM;
+
+  // Existing users who finished the tutorial see "what's new" once per new entry.
+  const newsOpen =
+    settings.hasCompletedTutorial &&
+    settings.lastSeenNewsId !== LATEST_NEWS_ID &&
+    !tutorialOpen &&
+    !activeSession;
+
+  // Android hardware back button: close the top-most layer, only exit from the home screen.
+  const backStateRef = useRef({} as Record<string, unknown>);
+  backStateRef.current = {
+    versionOpen,
+    tutorialOpen,
+    newsOpen,
+    formulaModalOpen,
+    inSession: Boolean(activeSession),
+    hasSummary: Boolean(sessionSummary),
+    activeTab,
+  };
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const listener = CapacitorApp.addListener('backButton', () => {
+      const s = backStateRef.current;
+      if (s.versionOpen) setVersionOpen(false);
+      else if (s.tutorialOpen) handleCloseTutorial();
+      else if (s.newsOpen) handleCloseNews();
+      else if (s.formulaModalOpen) setFormulaModalOpen(false);
+      else if (s.inSession) window.dispatchEvent(new Event('meimad:back'));
+      else if (s.hasSummary) setSessionSummary(null);
+      else if (s.activeTab !== AppTab.PRACTICE) setActiveTab(AppTab.PRACTICE);
+      else CapacitorApp.exitApp();
+    });
+    return () => {
+      listener.then((l) => l.remove()).catch(() => {});
+    };
+  }, [handleCloseTutorial, handleCloseNews]);
 
   return (
     <div dir="rtl" className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -157,6 +231,11 @@ export default function App() {
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onResetProgress={handleResetProgress}
+            onOpenVersion={() => setVersionOpen(true)}
+            onOpenTutorial={() => {
+              setActiveTab(AppTab.PRACTICE);
+              setTutorialOpen(true);
+            }}
           />
         )}
       </main>
@@ -168,6 +247,46 @@ export default function App() {
           mistakeCount={mistakeCount}
         />
       )}
+
+      {ota.updateReady && !activeSession && (
+        <div
+          role="status"
+          className="fixed inset-x-3 bottom-20 md:bottom-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-sky-300 bg-white px-4 py-3 text-sm shadow-lg dark:border-sky-700 dark:bg-slate-800"
+        >
+          <span className="font-semibold text-slate-800 dark:text-slate-100">עדכון חדש מוכן</span>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void ota.applyNow()}
+              className="min-h-[40px] rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white cursor-pointer dark:bg-sky-500"
+            >
+              לחץ לרענון
+            </button>
+            <button
+              type="button"
+              onClick={ota.dismiss}
+              className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 cursor-pointer dark:text-slate-400"
+            >
+              אחר כך
+            </button>
+          </span>
+        </div>
+      )}
+
+      <WhatsNewModal isOpen={newsOpen} onClose={handleCloseNews} onOpenTutorial={handleOpenTutorialFromNews} />
+      <CoachMarkTour isOpen={tutorialOpen && !activeSession} onClose={handleCloseTutorial} />
+      <VersionModal
+        isOpen={versionOpen}
+        onClose={() => setVersionOpen(false)}
+        isNative={Capacitor.isNativePlatform()}
+        info={ota.info}
+        state={ota.state}
+        onCheck={() => void ota.checkNow()}
+        onApply={() => void ota.applyNow()}
+        betaOn={settings.betaChannel}
+        onToggleBeta={(on) => handleUpdateSettings({ betaChannel: on })}
+        runningBeta={import.meta.env.VITE_OTA_CHANNEL === 'beta'}
+      />
 
       {!inExam && (
         <FormulaSheetModal

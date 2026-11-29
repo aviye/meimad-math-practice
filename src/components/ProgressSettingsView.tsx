@@ -20,6 +20,7 @@ import {
   buildProgressSharePayload,
   buildShareTextSummary,
   renderShareCardBlob,
+  shareCardImage,
 } from '../services/shareCard';
 import {
   DifficultyTier,
@@ -34,6 +35,8 @@ interface ProgressSettingsViewProps {
   settings: UserSettings;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onResetProgress: () => void;
+  onOpenVersion: () => void;
+  onOpenTutorial: () => void;
 }
 
 export const ProgressSettingsView: React.FC<ProgressSettingsViewProps> = ({
@@ -41,6 +44,8 @@ export const ProgressSettingsView: React.FC<ProgressSettingsViewProps> = ({
   settings,
   onUpdateSettings,
   onResetProgress,
+  onOpenVersion,
+  onOpenTutorial,
 }) => {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -67,21 +72,7 @@ export const ProgressSettingsView: React.FC<ProgressSettingsViewProps> = ({
     try {
       const blob = await renderShareCardBlob(sharePayload, settings.darkMode);
       if (!blob) return;
-      const file = new File([blob], 'meimad-math-progress.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: sharePayload.title,
-          text: buildShareTextSummary(sharePayload),
-        });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'meimad-math-progress.png';
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      await shareCardImage(blob, 'meimad-math-progress.png', sharePayload.title, buildShareTextSummary(sharePayload));
     } catch {
       // Ignore canceled share
     }
@@ -438,6 +429,26 @@ export const ProgressSettingsView: React.FC<ProgressSettingsViewProps> = ({
                 }`}
               >
                 {settings.ttsEnabled ? 'פעיל' : 'כבוי'}
+              </button>
+            </div>
+
+            <hr className="border-slate-200 dark:border-slate-800" />
+
+            {/* Tutorial + version */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                הצגת ההדרכה מחדש
+              </button>
+              <button
+                type="button"
+                onClick={onOpenVersion}
+                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                גרסה ועדכונים
               </button>
             </div>
 
