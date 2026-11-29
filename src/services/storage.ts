@@ -45,6 +45,7 @@ export function createInitialProgress(): UserProgress {
     },
     mistakes: {},
     masteredMistakeIds: [],
+    seenQuestionIds: [],
     recentSessions: [],
   };
 }
@@ -101,6 +102,9 @@ export function loadProgress(): UserProgress {
         ...(parsed.topicStats ?? {}),
       },
       mistakes: parsed.mistakes ?? {},
+      seenQuestionIds: Array.isArray(parsed.seenQuestionIds)
+        ? parsed.seenQuestionIds.filter((id): id is string => typeof id === 'string')
+        : [],
       masteredMistakeIds: Array.isArray(parsed.masteredMistakeIds)
         ? parsed.masteredMistakeIds
         : [],

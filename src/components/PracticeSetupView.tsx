@@ -2,7 +2,7 @@ import { ArrowLeft, BookOpen, Flame, Play, RotateCcw, Target } from 'lucide-reac
 import React, { useMemo, useState } from 'react';
 import { QUESTION_BANK } from '../data/questions';
 import { TIER_META, TOPIC_META } from '../data/topicsAndFormulas';
-import { getEffectiveStreak, getTodayAnsweredCount } from '../services/mathEngine';
+import { countUnseen, getEffectiveStreak, getTodayAnsweredCount } from '../services/mathEngine';
 import {
   ActiveSessionConfig,
   DifficultyTier,
@@ -47,6 +47,10 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
     ).length;
   }, [selectedTier, selectedTopic]);
 
+  const unseenCount = useMemo(
+    () => countUnseen(progress, selectedTier, selectedTopic),
+    [progress, selectedTier, selectedTopic]
+  );
   const effectiveCount = Math.min(questionCount, availableCount);
   const todayAnswered = getTodayAnsweredCount(progress);
   const goalPct = Math.min(100, Math.round((todayAnswered / settings.dailyGoal) * 100));
@@ -242,6 +246,13 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
                   );
                 })}
               </div>
+              {availableCount > 0 && (
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  {unseenCount > 0
+                    ? `${unseenCount} מתוך ${availableCount} שאלות עוד לא תורגלו בסבב הנוכחי.`
+                    : `תרגלת את כל ${availableCount} השאלות. הסבב הבא יתחיל מחדש.`}
+                </p>
+              )}
               {effectiveCount < questionCount && (
                 <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                   בנושא זה קיימות {availableCount} שאלות ברמה שנבחרה — יוצגו כולן.

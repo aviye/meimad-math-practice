@@ -3,6 +3,8 @@ import { QUESTION_BANK } from '../src/data/questions';
 import {
   MASTERY_REQUIRED_CORRECT,
   buildQuestionSet,
+  countUnseen,
+  getPool,
   getEffectiveStreak,
   getLocalDateKey,
   getPreviousDateKey,
@@ -84,6 +86,51 @@ const answer = (q: Question, correct: boolean): AnswerRecord => ({
   ok('yesterday keeps the streak alive', getEffectiveStreak(yest) === 3);
   const next = recordSessionOutcome(yest, cfg(), qs, qs.map((q) => answer(q, true)), 30).nextProgress;
   ok('playing today extends the streak', next.currentStreak === 4 && next.longestStreak >= 4);
+}
+// no-repeat cycling
+{
+  const tier = DifficultyTier.EASY;
+  const topic = MathTopic.GEOMETRY;
+  const pool = getPool(tier, topic);
+  const run = (p: ReturnType<typeof createInitialProgress>, n: number) => {
+    const set = buildQuestionSet(cfg({ tier, topic, questionCount: n }), p);
+    const r = recordSessionOutcome(p, cfg({ tier, topic, questionCount: n }), set, set.map((q) => answer(q, true)), 10);
+    return { set, p: r.nextProgress };
+  };
+  const n = 3;
+  let p = createInitialProgress();
+  const seenIds: string[] = [];
+  let repeatInCycle = false;
+  const cycles = Math.floor(pool.length / n);
+  for (let i = 0; i < cycles; i++) {
+    const r = run(p, n); p = r.p;
+    for (const q of r.set) { if (seenIds.includes(q.id)) repeatInCycle = true; seenIds.push(q.id); }
+  }
+  ok('no question repeats before the pool is used up', !repeatInCycle && seenIds.length === cycles * n, `pool=${pool.length}`);
+  ok('seen count matches', countUnseen(p, tier, topic) === pool.length - cycles * n);
+  // drain completely: with pool size not divisible, the wrap serves leftovers first, then repeats
+  const leftover = new Set(pool.map((q) => q.id)); seenIds.forEach((id) => leftover.delete(id));
+  const wrap = run(p, n);
+  ok('after a partial cycle the unseen questions come first', [...leftover].every((id) => wrap.set.some((q) => q.id === id)));
+  ok('wrap-around still returns the requested count', wrap.set.length === Math.min(n, pool.length));
+  // complete cycle resets
+  let q2 = createInitialProgress();
+  q2 = run(q2, pool.length).p;
+  ok('finishing the whole pool starts a fresh cycle', countUnseen(q2, tier, topic) === pool.length);
+  // other pools unaffected
+  const other = getPool(DifficultyTier.EASY, MathTopic.ALGEBRA);
+  let q3 = run(createInitialProgress(), 2).p;
+  ok('seen ids of one topic do not hide another topic', countUnseen(q3, DifficultyTier.EASY, MathTopic.ALGEBRA) === other.length);
+  // mistakes and exam do not consume the seen set
+  const mp = recordSessionOutcome(createInitialProgress(), cfg({ mode: SessionMode.EXAM, tier: 'mixed' }), QUESTION_BANK.slice(0, 3), QUESTION_BANK.slice(0, 3).map((q) => answer(q, false)), 5).nextProgress;
+  ok('exam sessions do not touch seen tracking', mp.seenQuestionIds.length === 0);
+  const mm = buildQuestionSet(cfg({ mode: SessionMode.MISTAKES }), mp);
+  ok('mistakes review still works after an exam', mm.length === 3);
+  // random order per session
+  const a = buildQuestionSet(cfg({ tier: DifficultyTier.VERY_EASY, questionCount: 10 }), createInitialProgress()).map((x) => x.id).join();
+  let differs = false;
+  for (let i = 0; i < 10 && !differs; i++) differs = buildQuestionSet(cfg({ tier: DifficultyTier.VERY_EASY, questionCount: 10 }), createInitialProgress()).map((x) => x.id).join() !== a;
+  ok('question order is random per session', differs);
 }
 console.log(failed ? `\n${failed} FAILED` : '\nAll engine tests passed');
 process.exit(failed ? 1 : 0);
