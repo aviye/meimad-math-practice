@@ -54,6 +54,23 @@ export function buildQuestionSet(
   return buildRawQuestionSet(config, progress).map(shuffleOptions);
 }
 
+/** Questions a practice session with this tier/topic draws from. */
+export function getPool(tier: DifficultyTier | 'mixed', topic: MathTopic | 'all'): Question[] {
+  return QUESTION_BANK.filter(
+    (q) => (tier === 'mixed' || q.tier === tier) && (topic === 'all' || q.topic === topic)
+  );
+}
+
+/** How many questions of the pool the student has not seen in the current cycle. */
+export function countUnseen(
+  progress: UserProgress,
+  tier: DifficultyTier | 'mixed',
+  topic: MathTopic | 'all'
+): number {
+  const seen = new Set(progress.seenQuestionIds);
+  return getPool(tier, topic).filter((q) => !seen.has(q.id)).length;
+}
+
 function buildRawQuestionSet(
   config: ActiveSessionConfig,
   progress: UserProgress
@@ -88,6 +105,17 @@ function buildRawQuestionSet(
       ...me.slice(0, config.questionCount - perTier * 2),
     ];
     return selected.slice(0, config.questionCount);
+  }
+
+  if (config.mode === SessionMode.PRACTICE) {
+    // No-repeat cycle: serve unseen questions first, then (only when the pool runs dry)
+    // start a new cycle with the questions seen longest ago in random order.
+    const seen = new Set(progress.seenQuestionIds);
+    const unseen = shuffleArray(pool.filter((q) => !seen.has(q.id)));
+    const count = Math.min(config.questionCount, pool.length);
+    if (unseen.length >= count) return unseen.slice(0, count);
+    const fillers = shuffleArray(pool.filter((q) => seen.has(q.id)));
+    return [...unseen, ...fillers].slice(0, count);
   }
 
   pool = shuffleArray(pool);
@@ -158,6 +186,7 @@ export function recordSessionOutcome(
     mistakes: { ...prev.mistakes },
     masteredMistakeIds: [...prev.masteredMistakeIds],
     recentSessions: [...prev.recentSessions],
+    seenQuestionIds: [...prev.seenQuestionIds],
   };
 
   let correctCount = 0;
@@ -202,6 +231,26 @@ export function recordSessionOutcome(
       };
     }
   });
+
+  // Seen tracking (practice only). When the answers complete the pool, a new cycle starts:
+  // only the questions that were repeats from the old cycle stay marked as seen.
+  if (config.mode === SessionMode.PRACTICE) {
+    const seenBefore = new Set(prev.seenQuestionIds);
+    const answeredIds = answers.map((a) => a.questionId);
+    const seenNow = new Set([...seenBefore, ...answeredIds]);
+    const pool = getPool(config.tier, config.topic);
+    const cycleDone = pool.length > 0 && pool.every((q) => seenNow.has(q.id));
+    if (cycleDone) {
+      const poolIds = new Set(pool.map((q) => q.id));
+      const carried = answeredIds.filter((id) => seenBefore.has(id));
+      next.seenQuestionIds = [
+        ...prev.seenQuestionIds.filter((id) => !poolIds.has(id)),
+        ...carried,
+      ];
+    } else {
+      next.seenQuestionIds = Array.from(seenNow);
+    }
+  }
 
   // Update daily history
   const prevDaily = next.dailyHistory[today] ?? { date: today, answered: 0, correct: 0 };

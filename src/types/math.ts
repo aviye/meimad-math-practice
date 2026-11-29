@@ -148,6 +148,8 @@ export interface UserProgress {
   topicStats: Record<MathTopic, TopicStats>;
   mistakes: Record<string, MistakeEntry>;
   masteredMistakeIds: string[];
+  /** Practice questions already served in the current cycle (cleared per pool once the whole pool was seen). */
+  seenQuestionIds: string[];
   recentSessions: SessionResultRecord[];
 }
 
