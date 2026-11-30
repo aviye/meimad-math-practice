@@ -158,6 +158,34 @@ for (const l of LESSONS) {
   for (const t of texts) if (!balancedDollars(t)) err(`${w}: unbalanced $ in "${t.slice(0, 40)}"`);
 }
 
+// Lesson examples and try-it questions must not repeat a question of the practice/exam bank.
+// A lesson question counts as a repeat when its prompt text is the same, or when it uses the same
+// numbers: an identical sorted list of at least 2 numbers, or at least 3 numbers that all occur in a bank prompt.
+// To avoid false alarms on small coefficients (2, 3, 5), shared numbers only count when at least one of them has
+// two or more digits (so a lesson question must not reuse a bank question's real data).
+{
+  const textKey = (t: string) => t.replace(/\$/g, '').replace(/[־\-]/g, '').replace(/\s+/g, ' ').trim();
+  const numList = (t: string) => (t.replace(/\$/g, '').match(/\d+(?:\.\d+)?/g) ?? [] as string[]).sort();
+  const lessonItems: Array<{ where: string; text: string }> = [];
+  for (const l of LESSONS) {
+    for (const sec of l.sections)
+      sec.examples.forEach((ex, i) => lessonItems.push({ where: `lesson ${l.topic} / ${sec.title} / example ${i + 1}`, text: ex.problem }));
+    l.tryIt.forEach((q, i) => lessonItems.push({ where: `lesson ${l.topic} / tryIt #${i + 1}`, text: q.prompt }));
+  }
+  for (const item of lessonItems) {
+    const mine = numList(item.text);
+    for (const q of QUESTION_BANK) {
+      const theirs = numList(q.prompt);
+      const sameText = textKey(item.text) === textKey(q.prompt);
+      const sameNumbers = mine.length >= 2 && mine.join() === theirs.join();
+      const subset = mine.length >= 3 && mine.every((n) => theirs.includes(n));
+      const strong = mine.some((n) => n.length >= 2);
+      if (sameText || ((sameNumbers || subset) && strong))
+        err(`${item.where} repeats bank question ${q.id} (same ${sameText ? 'text' : 'numbers'}): change the numbers or the wording`);
+    }
+  }
+}
+
 console.log(`Lessons: ${LESSONS.length}`);
 console.log(`Questions: ${QUESTION_BANK.length}`);
 for (const tier of Object.values(DifficultyTier)) {
