@@ -113,15 +113,40 @@ for (const topic of Object.values(MathTopic)) {
 }
 for (const l of LESSONS) {
   const w = `lesson ${l.topic}`;
-  const texts: string[] = [l.title, l.intro, l.example.problem, l.example.takeaway, ...l.example.steps];
+  const texts: string[] = [l.title, l.intro];
   if (!l.title.trim() || !l.intro.trim()) err(`${w}: empty title or intro`);
-  if (l.blocks.length === 0) err(`${w}: no concept blocks`);
-  for (const b of l.blocks) {
-    if (!b.heading.trim() || b.body.length === 0 || b.body.some((x) => !x.trim())) err(`${w}: empty block "${b.heading}"`);
-    texts.push(b.heading, ...b.body);
+  if (l.sections.length < 3) err(`${w}: needs at least 3 sub-topic sections`);
+  let exampleCount = 0;
+  const levels = new Set<string>();
+  for (const sec of l.sections) {
+    const sw = `${w} / ${sec.title}`;
+    if (!sec.title.trim() || sec.explain.length === 0 || sec.explain.some((x) => !x.trim())) err(`${sw}: empty title or explanation`);
+    if (sec.examples.length < 3) err(`${sw}: needs at least 3 worked examples`);
+    texts.push(sec.title, ...sec.explain);
+    if (sec.table) {
+      if (sec.table.rows.some((r) => r.length !== sec.table!.headers.length)) err(`${sw}: table row length differs from headers`);
+      texts.push(...sec.table.headers, ...sec.table.rows.flat());
+    }
+    for (const ex of sec.examples) {
+      exampleCount++;
+      levels.add(ex.level);
+      if (!['easy', 'medium', 'exam'].includes(ex.level)) err(`${sw}: unknown example level ${ex.level}`);
+      if (!ex.problem.trim()) err(`${sw}: empty example problem`);
+      if (ex.steps.length < 1 || ex.steps.some((x) => !x.trim())) err(`${sw}: example needs non-empty steps`);
+      texts.push(ex.problem, ex.takeaway ?? '', ...ex.steps);
+    }
+    const order = { easy: 0, medium: 1, exam: 2 } as Record<string, number>;
+    for (let i = 1; i < sec.examples.length; i++)
+      if (order[sec.examples[i].level] < order[sec.examples[i - 1].level]) err(`${sw}: examples must go from easy to exam level`);
   }
-  if (l.example.steps.length < 2) err(`${w}: worked example needs at least 2 steps`);
-  if (l.tryIt.length !== 2) err(`${w}: needs exactly 2 try-it questions`);
+  if (exampleCount < 9) err(`${w}: only ${exampleCount} worked examples, need at least 9`);
+  for (const lv of ['easy', 'medium', 'exam']) if (!levels.has(lv)) err(`${w}: no ${lv} example`);
+  if (l.mistakes.length < 4) err(`${w}: needs at least 4 common mistakes`);
+  for (const m of l.mistakes) {
+    if (!m.wrong.trim() || !m.right.trim()) err(`${w}: empty common mistake`);
+    texts.push(m.wrong, m.right);
+  }
+  if (l.tryIt.length < 4 || l.tryIt.length > 5) err(`${w}: needs 4-5 try-it questions, has ${l.tryIt.length}`);
   for (const [i, q] of l.tryIt.entries()) {
     const qw = `${w} tryIt #${i + 1}`;
     if (q.options.length !== 4 || q.options.some((o) => !o.trim())) err(`${qw}: needs 4 non-empty options`);
