@@ -1,4 +1,4 @@
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, GraduationCap, X } from 'lucide-react';
 import React from 'react';
 import { MEIMAD_FORMULA_SHEET } from '../data/topicsAndFormulas';
 import { MathText } from './MathText';
@@ -6,9 +6,10 @@ import { MathText } from './MathText';
 interface FormulaSheetModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenLessons?: () => void;
 }
 
-export const FormulaSheetModal: React.FC<FormulaSheetModalProps> = ({ open, onClose }) => {
+export const FormulaSheetModal: React.FC<FormulaSheetModalProps> = ({ open, onClose, onOpenLessons }) => {
   if (!open) return null;
 
   return (
@@ -38,6 +39,16 @@ export const FormulaSheetModal: React.FC<FormulaSheetModalProps> = ({ open, onCl
         </div>
 
         <div className="p-5 overflow-y-auto space-y-6">
+          {onOpenLessons && (
+            <button
+              type="button"
+              onClick={onOpenLessons}
+              className="min-h-[48px] w-full rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 px-4 text-sm font-semibold text-sky-800 dark:text-sky-300 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>לא מבין נושא? שיעורי עזר</span>
+            </button>
+          )}
           {MEIMAD_FORMULA_SHEET.map((category) => (
             <section key={category.title}>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">

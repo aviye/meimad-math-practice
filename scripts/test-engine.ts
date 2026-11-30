@@ -5,6 +5,8 @@ import {
   buildQuestionSet,
   countUnseen,
   getPool,
+  getOpenMistakesByTopic,
+  pickLessonPrompt,
   getEffectiveStreak,
   getLocalDateKey,
   getPreviousDateKey,
@@ -131,6 +133,26 @@ const answer = (q: Question, correct: boolean): AnswerRecord => ({
   let differs = false;
   for (let i = 0; i < 10 && !differs; i++) differs = buildQuestionSet(cfg({ tier: DifficultyTier.VERY_EASY, questionCount: 10 }), createInitialProgress()).map((x) => x.id).join() !== a;
   ok('question order is random per session', differs);
+}
+// lesson suggestion after 3 open mistakes in one topic
+{
+  let p = createInitialProgress();
+  const geo = QUESTION_BANK.filter((q) => q.topic === MathTopic.GEOMETRY).slice(0, 4);
+  const alg = QUESTION_BANK.filter((q) => q.topic === MathTopic.ALGEBRA).slice(0, 2);
+  const miss = (qs: Question[]) => recordSessionOutcome(p, cfg(), qs, qs.map((q) => answer(q, false)), 20).nextProgress;
+  p = miss([geo[0], geo[1], alg[0], alg[1]]);
+  ok('2 open mistakes per topic: no suggestion', pickLessonPrompt(p, {}) === null);
+  p = miss([geo[2]]);
+  const counts = getOpenMistakesByTopic(p);
+  ok('open mistakes are counted per topic', counts.geometry === 3 && counts.algebra === 2, JSON.stringify(counts));
+  ok('3 open mistakes in a topic suggests that topic', pickLessonPrompt(p, {}) === MathTopic.GEOMETRY);
+  ok('dismissed at 3 stays hidden at 3-5', pickLessonPrompt(p, { geometry: 3 }) === null);
+  p = miss([geo[3]]);
+  ok('4 open mistakes, dismissed at 3: still hidden', getOpenMistakesByTopic(p).geometry === 4 && pickLessonPrompt(p, { geometry: 3 }) === null);
+  ok('dismissed at 0 or never: shown', pickLessonPrompt(p, {}) === MathTopic.GEOMETRY);
+  const q0 = geo[0];
+  for (let i = 0; i < MASTERY_REQUIRED_CORRECT; i++) p = recordSessionOutcome(p, cfg({ mode: SessionMode.MISTAKES }), [q0], [answer(q0, true)], 5).nextProgress;
+  ok('a mastered mistake no longer counts', getOpenMistakesByTopic(p).geometry === 3);
 }
 console.log(failed ? `\n${failed} FAILED` : '\nAll engine tests passed');
 process.exit(failed ? 1 : 0);

@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   betaChannel: false,
   hasCompletedTutorial: false,
   lastSeenNewsId: null,
+  lessonPromptDismissed: {},
 };
 
 export function createInitialProgress(): UserProgress {
@@ -50,6 +51,17 @@ export function createInitialProgress(): UserProgress {
   };
 }
 
+function sanitizeDismissed(raw: unknown): Partial<Record<MathTopic, number>> {
+  const out: Partial<Record<MathTopic, number>> = {};
+  if (raw && typeof raw === 'object') {
+    for (const topic of Object.values(MathTopic)) {
+      const v = (raw as Record<string, unknown>)[topic];
+      if (typeof v === 'number' && Number.isFinite(v)) out[topic] = v;
+    }
+  }
+  return out;
+}
+
 export function loadSettings(): UserSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
@@ -69,6 +81,7 @@ export function loadSettings(): UserSettings {
       betaChannel: Boolean(parsed.betaChannel),
       hasCompletedTutorial: Boolean(parsed.hasCompletedTutorial),
       lastSeenNewsId: typeof parsed.lastSeenNewsId === 'string' ? parsed.lastSeenNewsId : null,
+      lessonPromptDismissed: sanitizeDismissed(parsed.lessonPromptDismissed),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

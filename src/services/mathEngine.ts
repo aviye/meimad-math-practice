@@ -322,3 +322,43 @@ export function formatDuration(seconds: number): string {
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
+
+/** Open mistakes in the same topic that trigger the "want to review the material?" suggestion. */
+export const LESSON_PROMPT_THRESHOLD = 3;
+
+/** Number of currently open (not yet mastered) mistakes per topic. */
+export function getOpenMistakesByTopic(progress: UserProgress): Record<MathTopic, number> {
+  const counts = {
+    [MathTopic.ARITHMETIC]: 0,
+    [MathTopic.ALGEBRA]: 0,
+    [MathTopic.WORD_PROBLEMS]: 0,
+    [MathTopic.GEOMETRY]: 0,
+    [MathTopic.DATA_SEQUENCES]: 0,
+  } as Record<MathTopic, number>;
+  for (const id of Object.keys(progress.mistakes)) {
+    const q = QUESTION_BANK.find((x) => x.id === id);
+    if (q) counts[q.topic]++;
+  }
+  return counts;
+}
+
+/**
+ * The topic to suggest a lesson for, or null. A topic qualifies at 3 open mistakes.
+ * `dismissed` maps a topic to its open-mistake count when the student dismissed the suggestion
+ * (or opened the lesson); it comes back only after 3 more open mistakes pile up in that topic.
+ */
+export function pickLessonPrompt(
+  progress: UserProgress,
+  dismissed: Partial<Record<MathTopic, number>>
+): MathTopic | null {
+  const counts = getOpenMistakesByTopic(progress);
+  let best: MathTopic | null = null;
+  for (const topic of Object.values(MathTopic)) {
+    const n = counts[topic];
+    if (n < LESSON_PROMPT_THRESHOLD) continue;
+    const d = dismissed[topic];
+    if (d !== undefined && n < d + LESSON_PROMPT_THRESHOLD) continue;
+    if (best === null || n > counts[best]) best = topic;
+  }
+  return best;
+}

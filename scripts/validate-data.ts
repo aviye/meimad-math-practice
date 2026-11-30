@@ -4,6 +4,7 @@ import { GENERATED_QUESTIONS } from '../src/data/questionsGenerated';
 import { generateAll, HAND_WRITTEN_KEYS } from './gen/index';
 import { MEIMAD_FORMULA_SHEET, TIER_META, TOPIC_META } from '../src/data/topicsAndFormulas';
 import { DifficultyTier, MathTopic } from '../src/types/math';
+import { LESSONS } from '../src/data/lessons';
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -105,6 +106,34 @@ for (let i = 0; i < 4; i++) {
   if (share < 0.2 || share > 0.3) err(`stored answer position ${'ABCD'[i]} holds ${(share * 100).toFixed(1)}% of keys (allowed 20-30%)`);
 }
 
+// ---- help lessons ---------------------------------------------------------------------------
+for (const topic of Object.values(MathTopic)) {
+  const n = LESSONS.filter((l) => l.topic === topic).length;
+  if (n !== 1) err(`topic ${topic}: expected exactly one lesson, found ${n}`);
+}
+for (const l of LESSONS) {
+  const w = `lesson ${l.topic}`;
+  const texts: string[] = [l.title, l.intro, l.example.problem, l.example.takeaway, ...l.example.steps];
+  if (!l.title.trim() || !l.intro.trim()) err(`${w}: empty title or intro`);
+  if (l.blocks.length === 0) err(`${w}: no concept blocks`);
+  for (const b of l.blocks) {
+    if (!b.heading.trim() || b.body.length === 0 || b.body.some((x) => !x.trim())) err(`${w}: empty block "${b.heading}"`);
+    texts.push(b.heading, ...b.body);
+  }
+  if (l.example.steps.length < 2) err(`${w}: worked example needs at least 2 steps`);
+  if (l.tryIt.length !== 2) err(`${w}: needs exactly 2 try-it questions`);
+  for (const [i, q] of l.tryIt.entries()) {
+    const qw = `${w} tryIt #${i + 1}`;
+    if (q.options.length !== 4 || q.options.some((o) => !o.trim())) err(`${qw}: needs 4 non-empty options`);
+    if (new Set(q.options.map((o) => o.replace(/\s+/g, ''))).size !== 4) err(`${qw}: duplicate options`);
+    if (![0, 1, 2, 3].includes(q.correctIndex)) err(`${qw}: correctIndex out of range`);
+    if (!q.explanation.trim()) err(`${qw}: empty explanation`);
+    texts.push(q.prompt, q.explanation, ...q.options);
+  }
+  for (const t of texts) if (!balancedDollars(t)) err(`${w}: unbalanced $ in "${t.slice(0, 40)}"`);
+}
+
+console.log(`Lessons: ${LESSONS.length}`);
 console.log(`Questions: ${QUESTION_BANK.length}`);
 for (const tier of Object.values(DifficultyTier)) {
   console.log(`  ${tier}: ${QUESTION_BANK.filter((q) => q.tier === tier).length}`);
