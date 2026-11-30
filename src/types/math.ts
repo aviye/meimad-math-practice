@@ -123,6 +123,8 @@ export interface UserSettings {
   betaChannel: boolean; // Receive beta live updates (Android app only)
   hasCompletedTutorial: boolean;
   lastSeenNewsId: string | null; // last "what's new" entry the user has seen
+  /** Per topic: open-mistake count when the lesson suggestion was dismissed. */
+  lessonPromptDismissed: Partial<Record<MathTopic, number>>;
 }
 
 export interface TierStats {

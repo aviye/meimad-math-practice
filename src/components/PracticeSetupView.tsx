@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Flame, Play, RotateCcw, Target } from 'lucide-react';
+import { ArrowLeft, BookOpen, GraduationCap, Flame, Play, RotateCcw, Target } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { QUESTION_BANK } from '../data/questions';
 import { TIER_META, TOPIC_META } from '../data/topicsAndFormulas';
@@ -18,6 +18,7 @@ interface PracticeSetupViewProps {
   settings: UserSettings;
   onStartSession: (config: ActiveSessionConfig) => void;
   onOpenFormulas: () => void;
+  onOpenLessons: () => void;
   onGoToMistakes: () => void;
 }
 
@@ -26,6 +27,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
   settings,
   onStartSession,
   onOpenFormulas,
+  onOpenLessons,
   onGoToMistakes,
 }) => {
   const [selectedTier, setSelectedTier] = useState<DifficultyTier>(DifficultyTier.VERY_EASY);
@@ -118,7 +120,8 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
             בחרו רמת קושי ונושא לתרגול מודרך עם משוב מיידי והסבר פתרון שלב אחר שלב.
           </p>
         </div>
-        <button
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
           type="button"
           data-tour="formulas"
           onClick={onOpenFormulas}
@@ -126,7 +129,17 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
         >
           <BookOpen className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           <span>דף נוסחאות</span>
-        </button>
+          </button>
+          <button
+            type="button"
+            data-tour="lessons"
+            onClick={onOpenLessons}
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+          >
+            <GraduationCap className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            <span>שיעורי עזר</span>
+          </button>
+        </div>
       </div>
 
       {/* Main 2-column grid on desktop */}

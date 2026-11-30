@@ -4,6 +4,7 @@ import { GENERATED_QUESTIONS } from '../src/data/questionsGenerated';
 import { generateAll, HAND_WRITTEN_KEYS } from './gen/index';
 import { MEIMAD_FORMULA_SHEET, TIER_META, TOPIC_META } from '../src/data/topicsAndFormulas';
 import { DifficultyTier, MathTopic } from '../src/types/math';
+import { LESSONS } from '../src/data/lessons';
 
 const errors: string[] = [];
 const warnings: string[] = [];
@@ -105,6 +106,87 @@ for (let i = 0; i < 4; i++) {
   if (share < 0.2 || share > 0.3) err(`stored answer position ${'ABCD'[i]} holds ${(share * 100).toFixed(1)}% of keys (allowed 20-30%)`);
 }
 
+// ---- help lessons ---------------------------------------------------------------------------
+for (const topic of Object.values(MathTopic)) {
+  const n = LESSONS.filter((l) => l.topic === topic).length;
+  if (n !== 1) err(`topic ${topic}: expected exactly one lesson, found ${n}`);
+}
+for (const l of LESSONS) {
+  const w = `lesson ${l.topic}`;
+  const texts: string[] = [l.title, l.intro];
+  if (!l.title.trim() || !l.intro.trim()) err(`${w}: empty title or intro`);
+  if (l.sections.length < 3) err(`${w}: needs at least 3 sub-topic sections`);
+  let exampleCount = 0;
+  const levels = new Set<string>();
+  for (const sec of l.sections) {
+    const sw = `${w} / ${sec.title}`;
+    if (!sec.title.trim() || sec.explain.length === 0 || sec.explain.some((x) => !x.trim())) err(`${sw}: empty title or explanation`);
+    if (sec.examples.length < 3) err(`${sw}: needs at least 3 worked examples`);
+    texts.push(sec.title, ...sec.explain);
+    if (sec.table) {
+      if (sec.table.rows.some((r) => r.length !== sec.table!.headers.length)) err(`${sw}: table row length differs from headers`);
+      texts.push(...sec.table.headers, ...sec.table.rows.flat());
+    }
+    for (const ex of sec.examples) {
+      exampleCount++;
+      levels.add(ex.level);
+      if (!['easy', 'medium', 'exam'].includes(ex.level)) err(`${sw}: unknown example level ${ex.level}`);
+      if (!ex.problem.trim()) err(`${sw}: empty example problem`);
+      if (ex.steps.length < 1 || ex.steps.some((x) => !x.trim())) err(`${sw}: example needs non-empty steps`);
+      texts.push(ex.problem, ex.takeaway ?? '', ...ex.steps);
+    }
+    const order = { easy: 0, medium: 1, exam: 2 } as Record<string, number>;
+    for (let i = 1; i < sec.examples.length; i++)
+      if (order[sec.examples[i].level] < order[sec.examples[i - 1].level]) err(`${sw}: examples must go from easy to exam level`);
+  }
+  if (exampleCount < 9) err(`${w}: only ${exampleCount} worked examples, need at least 9`);
+  for (const lv of ['easy', 'medium', 'exam']) if (!levels.has(lv)) err(`${w}: no ${lv} example`);
+  if (l.mistakes.length < 4) err(`${w}: needs at least 4 common mistakes`);
+  for (const m of l.mistakes) {
+    if (!m.wrong.trim() || !m.right.trim()) err(`${w}: empty common mistake`);
+    texts.push(m.wrong, m.right);
+  }
+  if (l.tryIt.length < 4 || l.tryIt.length > 5) err(`${w}: needs 4-5 try-it questions, has ${l.tryIt.length}`);
+  for (const [i, q] of l.tryIt.entries()) {
+    const qw = `${w} tryIt #${i + 1}`;
+    if (q.options.length !== 4 || q.options.some((o) => !o.trim())) err(`${qw}: needs 4 non-empty options`);
+    if (new Set(q.options.map((o) => o.replace(/\s+/g, ''))).size !== 4) err(`${qw}: duplicate options`);
+    if (![0, 1, 2, 3].includes(q.correctIndex)) err(`${qw}: correctIndex out of range`);
+    if (!q.explanation.trim()) err(`${qw}: empty explanation`);
+    texts.push(q.prompt, q.explanation, ...q.options);
+  }
+  for (const t of texts) if (!balancedDollars(t)) err(`${w}: unbalanced $ in "${t.slice(0, 40)}"`);
+}
+
+// Lesson examples and try-it questions must not repeat a question of the practice/exam bank.
+// A lesson question counts as a repeat when its prompt text is the same, or when it uses the same
+// numbers: an identical sorted list of at least 2 numbers, or at least 3 numbers that all occur in a bank prompt.
+// To avoid false alarms on small coefficients (2, 3, 5), shared numbers only count when at least one of them has
+// two or more digits (so a lesson question must not reuse a bank question's real data).
+{
+  const textKey = (t: string) => t.replace(/\$/g, '').replace(/[־\-]/g, '').replace(/\s+/g, ' ').trim();
+  const numList = (t: string) => (t.replace(/\$/g, '').match(/\d+(?:\.\d+)?/g) ?? [] as string[]).sort();
+  const lessonItems: Array<{ where: string; text: string }> = [];
+  for (const l of LESSONS) {
+    for (const sec of l.sections)
+      sec.examples.forEach((ex, i) => lessonItems.push({ where: `lesson ${l.topic} / ${sec.title} / example ${i + 1}`, text: ex.problem }));
+    l.tryIt.forEach((q, i) => lessonItems.push({ where: `lesson ${l.topic} / tryIt #${i + 1}`, text: q.prompt }));
+  }
+  for (const item of lessonItems) {
+    const mine = numList(item.text);
+    for (const q of QUESTION_BANK) {
+      const theirs = numList(q.prompt);
+      const sameText = textKey(item.text) === textKey(q.prompt);
+      const sameNumbers = mine.length >= 2 && mine.join() === theirs.join();
+      const subset = mine.length >= 3 && mine.every((n) => theirs.includes(n));
+      const strong = mine.some((n) => n.length >= 2);
+      if (sameText || ((sameNumbers || subset) && strong))
+        err(`${item.where} repeats bank question ${q.id} (same ${sameText ? 'text' : 'numbers'}): change the numbers or the wording`);
+    }
+  }
+}
+
+console.log(`Lessons: ${LESSONS.length}`);
 console.log(`Questions: ${QUESTION_BANK.length}`);
 for (const tier of Object.values(DifficultyTier)) {
   console.log(`  ${tier}: ${QUESTION_BANK.filter((q) => q.tier === tier).length}`);

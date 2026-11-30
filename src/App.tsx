@@ -4,6 +4,8 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ExamSetupView } from './components/ExamSetupView';
+import { LessonPrompt } from './components/LessonPrompt';
+import { LessonsModal, LessonView } from './components/LessonsModal';
 import { FormulaSheetModal } from './components/FormulaSheetModal';
 import { MistakesView } from './components/MistakesView';
 import { PracticeSetupView } from './components/PracticeSetupView';
@@ -15,7 +17,13 @@ import { CoachMarkTour } from './components/CoachMarkTour';
 import { VersionModal } from './components/VersionModal';
 import { LATEST_NEWS_ID, WhatsNewModal } from './components/WhatsNewModal';
 import { useNotifyAppReady, useOtaUpdate } from './ota/useOtaUpdate';
-import { buildQuestionSet, recordSessionOutcome } from './services/mathEngine';
+import {
+  buildQuestionSet,
+  getOpenMistakesByTopic,
+  LESSON_PROMPT_THRESHOLD,
+  pickLessonPrompt,
+  recordSessionOutcome,
+} from './services/mathEngine';
 import {
   clearProgress,
   loadProgress,
@@ -27,9 +35,11 @@ import {
   ActiveSessionConfig,
   AnswerRecord,
   AppTab,
+  MathTopic,
   Question,
   SessionMode,
   SessionSummary,
+  TimerMode,
   UserProgress,
   UserSettings,
 } from './types/math';
@@ -46,6 +56,7 @@ export default function App() {
   const [activeSession, setActiveSession] = useState<ActiveSessionState | null>(null);
   const [sessionSummary, setSessionSummary] = useState<SessionSummary | null>(null);
   const [formulaModalOpen, setFormulaModalOpen] = useState(false);
+  const [lessonView, setLessonView] = useState<LessonView | null>(null);
   const [versionOpen, setVersionOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(() => !loadSettings().hasCompletedTutorial);
 
@@ -139,6 +150,53 @@ export default function App() {
     setTutorialOpen(true);
   }, [handleCloseNews]);
 
+  const openMistakesByTopic = getOpenMistakesByTopic(progress);
+  const promptTopic = pickLessonPrompt(progress, settings.lessonPromptDismissed);
+
+  // Forget a dismissal once the topic is back under the threshold, so the suggestion can return later.
+  useEffect(() => {
+    const stale = (Object.keys(settings.lessonPromptDismissed) as MathTopic[]).filter(
+      (t) => openMistakesByTopic[t] < LESSON_PROMPT_THRESHOLD
+    );
+    if (stale.length === 0) return;
+    setSettings((prev) => {
+      const next = { ...prev.lessonPromptDismissed };
+      for (const t of stale) delete next[t];
+      return { ...prev, lessonPromptDismissed: next };
+    });
+  }, [progress, settings.lessonPromptDismissed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dismissLessonPrompt = useCallback(
+    (topic: MathTopic) => {
+      setSettings((prev) => ({
+        ...prev,
+        lessonPromptDismissed: { ...prev.lessonPromptDismissed, [topic]: openMistakesByTopic[topic] },
+      }));
+    },
+    [openMistakesByTopic]
+  );
+
+  const handleOpenLessons = useCallback((view: LessonView = 'list') => {
+    setFormulaModalOpen(false);
+    setLessonView(view);
+  }, []);
+
+  const handlePracticeTopic = useCallback(
+    (topic: MathTopic) => {
+      setLessonView(null);
+      setActiveTab(AppTab.PRACTICE);
+      handleStartSession({
+        mode: SessionMode.PRACTICE,
+        tier: 'mixed',
+        topic,
+        questionCount: 10,
+        timerMode: TimerMode.OFF,
+        timerDurationSeconds: 0,
+      });
+    },
+    [handleStartSession]
+  );
+
   const mistakeCount = Object.keys(progress.mistakes).length;
   const inExam = activeSession?.config.mode === SessionMode.EXAM;
 
@@ -156,6 +214,7 @@ export default function App() {
     tutorialOpen,
     newsOpen,
     formulaModalOpen,
+    lessonView,
     inSession: Boolean(activeSession),
     hasSummary: Boolean(sessionSummary),
     activeTab,
@@ -167,6 +226,8 @@ export default function App() {
       if (s.versionOpen) setVersionOpen(false);
       else if (s.tutorialOpen) handleCloseTutorial();
       else if (s.newsOpen) handleCloseNews();
+      else if (s.lessonView && s.lessonView !== 'list') setLessonView('list');
+      else if (s.lessonView) setLessonView(null);
       else if (s.formulaModalOpen) setFormulaModalOpen(false);
       else if (s.inSession) window.dispatchEvent(new Event('meimad:back'));
       else if (s.hasSummary) setSessionSummary(null);
@@ -190,6 +251,17 @@ export default function App() {
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8 pb-24 md:pb-12">
+        {!activeSession && promptTopic && (activeTab === AppTab.PRACTICE || sessionSummary) && (
+          <LessonPrompt
+            topic={promptTopic}
+            openMistakes={openMistakesByTopic[promptTopic]}
+            onOpenLesson={() => {
+              dismissLessonPrompt(promptTopic);
+              handleOpenLessons(promptTopic);
+            }}
+            onDismiss={() => dismissLessonPrompt(promptTopic)}
+          />
+        )}
         {activeSession ? (
           <QuizSessionView
             config={activeSession.config}
@@ -215,6 +287,7 @@ export default function App() {
             settings={settings}
             onStartSession={handleStartSession}
             onOpenFormulas={() => setFormulaModalOpen(true)}
+            onOpenLessons={() => handleOpenLessons('list')}
             onGoToMistakes={() => handleSelectTab(AppTab.MISTAKES)}
           />
         ) : activeTab === AppTab.EXAM ? (
@@ -289,9 +362,19 @@ export default function App() {
       />
 
       {!inExam && (
+        <LessonsModal
+          view={lessonView}
+          onChangeView={setLessonView}
+          onClose={() => setLessonView(null)}
+          onPractice={handlePracticeTopic}
+        />
+      )}
+
+      {!inExam && (
         <FormulaSheetModal
           open={formulaModalOpen}
           onClose={() => setFormulaModalOpen(false)}
+          onOpenLessons={() => handleOpenLessons('list')}
         />
       )}
     </div>
